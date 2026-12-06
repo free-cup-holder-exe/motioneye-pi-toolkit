@@ -32,7 +32,7 @@ What is normal:
 - `csp header: 1` only on motionEye builds that send a Content-Security-Policy (dev / 0.45.0 and later); `0` on 0.44.x.
 - A few `brcmf ... scan error (-52)` kernel lines: harmless background Wi-Fi scan errors.
 
-What to look at: any `boots` you did not expect, `web` other than 200, `motion_procs` other than 1, `send-failed` alerts (then `journalctl -t moteye-mail -t moteye-tg | grep error=`), stalls, and watchdog actions.
+What to look at: any `boots` you did not expect, `web` other than 200 (`200-slow` means the page did not answer within 5 s but did on the check's second try of up to 30 s: fine once on a busy board, on every run look at the load), `motion_procs` other than 1, `send-failed` alerts (then `journalctl -t moteye-mail -t moteye-tg | grep error=`), stalls, and watchdog actions.
 
 The alert lines need [`../motioneye-notify`](../motioneye-notify); the bridge and watchdog lines need [`../picam-mjpeg`](../picam-mjpeg) and [`../cam-watchdog`](../cam-watchdog). Missing pieces just show 0.
 

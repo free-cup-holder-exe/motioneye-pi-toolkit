@@ -43,6 +43,7 @@ Each camera prints a header line with its host name, the time and its uptime, fo
 
 **motionEye line:** version, `web=`, `active=`, `since=`, `motion_procs=`, `disk=`, `mem_avail=`.
 - `web=200` and `active=active`. `web=000` right after a boot means it is still starting. Over 7 days, motionEye took about 4.5-5 s from start to `server started` in the journal on our Pi 4s (once 7.2 s), and 15-18 s on cam-d, a Pi Zero 2 W. Run the check again before you worry.
+- `web=200-slow` means the page did not answer within 5 s but did on the check's second try, which waits up to 30 s. A slow board that is busy can take that long; idle, cam-d (a Pi Zero 2 W) answers in under 0.2 s. Any other value after both tries means the page really did not answer.
 - `motion_procs=1`. 0 means motion is not running. 2 means a second motion daemon, usually the distro `motion.service` started by something (see [Nightly updates](nightly-updates.md)).
 - `since=` shows when motionEye last started. The nightly update restarts it.
 - `disk=` should stay level from day to day once media retention is in effect.
