@@ -1,12 +1,12 @@
 # Fixes contributed upstream
 
-Thirty-eight changes to [motionEye](https://github.com/motioneye-project/motioneye)
+Forty-two changes to [motionEye](https://github.com/motioneye-project/motioneye)
 came out of running this setup. Most started as a problem seen on these
-cameras. Some (#3416, #3443, #3444, #3445, #3538) started from other users'
-reports.
+cameras. Some (#3416, #3443, #3444, #3445, #3538, #3590) started from other
+users' reports.
 
-**Status of all 38:** merged into motionEye's `dev` branch and planned for
-the next release, **0.45.0**. None of them are in 0.44.0.
+**Status:** 41 are merged into motionEye's `dev` branch and planned for the
+next release, **0.45.0**. One, #3590, is open. None of them are in 0.44.0.
 
 ## Notifications
 
@@ -57,6 +57,7 @@ the next release, **0.45.0**. None of them are in 0.44.0.
 | [#3443](https://github.com/motioneye-project/motioneye/pull/3443) | Adding an `http://` network camera or simple MJPEG camera that can't be used (offline, mistyped host, no answer, or a stream that is not HTTP) shows the reason within seconds. Before, the dialog kept waiting for minutes. A working camera no longer leaves an `Exception in callback ... on_response()` traceback in the log, and a failed check is logged. motionEye's log lines for the check leave out the URL's query, which some cameras use for their login. | merged into dev 2026-10-11 |
 | [#3444](https://github.com/motioneye-project/motioneye/pull/3444) | Adding an `rtsp://` camera that does not answer reports "timeout connecting to rtsp netcam" after 10 s, instead of "failed to connect" after about 2 minutes with a `TypeError` in the log. A camera that answers 401 without naming its login type gets an answer after 1 s instead of none. | merged into dev 2026-10-11 |
 | [#3445](https://github.com/motioneye-project/motioneye/pull/3445) | Adding an `rtsp://` camera with a Basic login checks the password again: a wrong one gives "authentication failed". Before, the camera was listed as found and then showed a grey picture. This worked in 0.42.1 and broke in the Python 3 port. It only helps cameras that ask for the login on the first request (`OPTIONS`); for cameras that only ask later, a wrong password still passes. Digest logins are still not checked. | merged into dev 2026-10-11 |
+| [#3590](https://github.com/motioneye-project/motioneye/pull/3590) | An `https://` network camera or simple MJPEG camera without a port in its URL is tested on port 443. In 0.44.0 and on dev the test asks port 80 and fails. The Add Camera dialog also gets a "Verify certificate" switch for the test, so that a camera with a self-signed certificate can be added again now that `validate_certs` is gone (#3476). The switch is for that test only and is not saved. | open |
 
 Until these ship, [Adding a camera fails, hangs or accepts a wrong password](troubleshooting/adding-a-camera.md) shows how to check a camera yourself.
 
@@ -74,6 +75,7 @@ Until these ship, [Adding a camera fails, hangs or accepts a wrong password](tro
 | [#3427](https://github.com/motioneye-project/motioneye/pull/3427) | A typo in `log_level` no longer turns on debug logging, which also made motion log its whole configuration and every event command. motionEye keeps the current level and logs `unknown log level`. | 2026-10-04 |
 | [#3436](https://github.com/motioneye-project/motioneye/pull/3436) | Messages from the config migration at startup now reach the normal log, including `motioneye.log` with `log_to_file`. Before, the info line was dropped and warnings went only to stderr. | 2026-10-05 |
 | [#3456](https://github.com/motioneye-project/motioneye/pull/3456) | Errors from the alert commands (`sendmail`, `sendtelegram`, webhooks) reach the journal, tagged `meyectl`, on systems with syslog. On dev they went nowhere unless `log_to_file` was on; in 0.44.0 they were in `motion.log`. | 2026-10-15 |
+| [#3579](https://github.com/motioneye-project/motioneye/pull/3579) | `motioneye_init` ends with the exit status of the init script it runs. Before, it always ended with 0, so an installer or a Docker build that checks it could not see that the setup had stopped on an error. | 2026-11-29 |
 | [#3452](https://github.com/motioneye-project/motioneye/pull/3452) | Stopping the service stops it at once. On dev, the stop signal was only noticed at the next timer, often the 10 s motion checker, which then restarted motion in the middle of the shutdown. A `systemctl stop` now takes as long as motion's own exit, about 4-6 s on a Pi 4. | 2026-10-18 |
 
 ## Performance
@@ -89,6 +91,13 @@ Until these ship, [Adding a camera fails, hangs or accepts a wrong password](tro
 This does not make huge folders free. On a Pi Zero 2 W with about 77,000
 files the windowed listing still took 10.6 s. On small boards, keep media
 retention short.
+
+## Zip downloads
+
+| PR | What changes for you | Merged into dev |
+|---|---|---|
+| [#3578](https://github.com/motioneye-project/motioneye/pull/3578) | A zip download is made in memory and freed when the download ends. Before, the zip was also written to the media folder, was in memory up to three times, and stayed in memory after the download. A zip that cannot fit twice in the free memory is refused at once with "not enough free memory to zip these files", instead of running a small board out of memory. On a Pi Zero 2 W with 163 MB free, a whole day of 17,263 pictures (1.7 GB) was refused after 2.7 s, and 20 MB of pictures were zipped in 0.7 s. | 2026-11-29 |
+| [#3583](https://github.com/motioneye-project/motioneye/pull/3583) | motionEye keeps answering other requests while a zip is made. Before, it stood still while it took the finished zip: 0.4 s for a 200 MB zip on a PC, 4 s for 2.2 GB. On a Pi 4 a 100 MB zip of 898 pictures held it up for 390 ms and now for 49 ms. A small zip is ready half a second sooner. | 2026-11-30 |
 
 ## Python 3.14
 
@@ -141,6 +150,13 @@ Notes from the PR descriptions:
   upgrade keeps what is already installed. On a new install that uses those
   uploads, add them with `pip install 'motioneye[s3,sftp]'`; without them
   the upload test says what to install.
+- **#3578:** A zip download that cannot fit twice in the free memory plus
+  the swap on disk is refused before it starts; zram swap is not counted.
+  The page says "not enough free memory to zip these files" and the log
+  gives the figures.
+- **#3579:** A script that checks the result of `motioneye_init` now sees a
+  failure that was hidden before, for example in a container without
+  systemd when `--skip-systemd` is not given.
 - **#3538:** A media list that has to wait for a free slot can wait up to
   one `list_media_timeout` before it starts, on top of its own timeout. To
   let more run at once, raise `list_media_max_parallel` in `motioneye.conf`.
@@ -152,7 +168,7 @@ Notes from the PR descriptions:
 
 ## Getting them before 0.45.0
 
-All 38 are on `dev` today. To
+The 41 merged ones are on `dev` today; #3590 is not yet. To
 run `dev` before the release, see the
 [canary testing guide](howto/canary-testing-dev.md). Start with one camera
 you can afford to lose for a while, and keep a way back to the release you
