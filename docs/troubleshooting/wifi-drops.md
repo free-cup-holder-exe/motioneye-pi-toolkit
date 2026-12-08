@@ -75,8 +75,8 @@ What we know beyond that:
 - A Pi Zero 2 W (cam-d) runs the same 7.45.96.s1 firmware from the same package and joins without
   trouble.
 - For a Pi 4 the package does not change a link, it replaces the firmware file itself (7.45.265 to
-  7.45.286). None of our Pi 4s has rebooted since, so they still run the old one and we cannot say
-  yet how the new one does here.
+  7.45.286). We restarted one of ours on purpose to try it: it loaded 7.45.286 and joined at the
+  first try, 15 s after boot. The others run 7.45.265 until their next reboot.
 - We did not find out why the Zero W cannot join with the new firmware. This was seen on one board.
 
 ## Check
