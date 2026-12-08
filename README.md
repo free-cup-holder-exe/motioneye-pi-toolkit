@@ -2,7 +2,7 @@
 
 Tools and field notes for running [motionEye](https://github.com/motioneye-project/motioneye) on Raspberry Pi cameras with ribbon (CSI) camera modules, from a small home setup of four Pis: three Pi 4s and a Pi Zero 2 W.
 
-Everything here was built to fix a real problem on those cameras and is still running on them. The notes say what worked, what did not, and what is still unknown.
+Almost everything here was built to fix a real problem on those cameras and is still running on them. The notes say what worked, what did not, and what is still unknown.
 
 ## Getting started (new to Linux?)
 
@@ -43,7 +43,7 @@ You need a Raspberry Pi running Raspberry Pi OS with motionEye already working, 
    4. [Alert logging](tools/motioneye-notify): if you use email or Telegram alerts.
    5. Only for ribbon (CSI) cameras: the [MJPEG bridge](tools/picam-mjpeg), then the [dark-camera watchdog](tools/cam-watchdog).
 
-   The other three are for specific problems, so read their page first: [Wi-Fi power save](tools/wifi-powersave-off), the [Wi-Fi watchdog](tools/wifi-watchdog) and [canary builds](tools/canary).
+   The other four are for specific problems, so read their page first: [Wi-Fi power save](tools/wifi-powersave-off), the [Wi-Fi watchdog](tools/wifi-watchdog), the [Pi Zero W firmware fix](tools/zero-w-wifi-firmware) and [canary builds](tools/canary).
 
 4. **If something goes wrong,** every tool page has an **Undo** line, and `sudo ./install.sh --uninstall <tool>` does it for you. To read the logs: `sudo journalctl -e` shows the latest system log, and `sudo journalctl -u motioneye -e` shows motionEye's.
 
@@ -60,6 +60,7 @@ A few words you will meet: `sudo` runs a command as the administrator, `systemct
 | [`tools/journald`](tools/journald) | Keeps the journal across reboots on Raspberry Pi OS |
 | [`tools/wifi-powersave-off`](tools/wifi-powersave-off) | Turns Wi-Fi power save off at boot |
 | [`tools/wifi-watchdog`](tools/wifi-watchdog) | If the Wi-Fi silently stops passing traffic: bounces the interface, then reboots (max 2 per day) |
+| [`tools/zero-w-wifi-firmware`](tools/zero-w-wifi-firmware) | For a Pi Zero W that no longer joins Wi-Fi after a firmware package update: puts the firmware link back and keeps updates from changing it |
 | [`tools/health-check`](tools/health-check) | Read-only status report for one camera |
 | [`tools/canary`](tools/canary) | Installs a motionEye build from the dev branch on one camera, with a backup, and checks the alerts with a test event |
 
@@ -83,6 +84,7 @@ How-to:
 - [Safe nightly updates](docs/howto/nightly-updates.md)
 - [Test motionEye's dev branch on one camera](docs/howto/canary-testing-dev.md)
 - [Health checks](docs/howto/health-checks.md)
+- [Fix a Pi that is off the network from its SD card](docs/howto/fix-a-pi-from-its-sd-card.md)
 
 Investigations:
 
