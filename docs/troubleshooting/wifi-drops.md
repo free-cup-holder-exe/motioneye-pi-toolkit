@@ -2,6 +2,8 @@
 
 A camera stops answering ping, SSH and the web UI, sometimes for hours, while the Pi itself keeps
 running. This fleet hit three different causes. The fixes differ, so find out which one you have.
+A fourth cause is of another kind: a Pi Zero W that no longer joins Wi-Fi at all after a firmware
+update. It is described as cause 4.
 
 Commands assume Raspberry Pi OS (Trixie) and an admin account with sudo.
 
@@ -13,6 +15,8 @@ Commands assume Raspberry Pi OS (Trixie) and an admin account with sudo.
   time out and look offline even though SSH works.
 - Alerts from that camera fail to send.
 - If the camera that serves your dashboard (the hub, cam-a here) loses Wi-Fi, every camera looks offline.
+- A Pi Zero W that joined fine until then is gone from the network after a reboot and stays gone,
+  although nobody changed anything on it by hand (cause 4).
 
 ## Why it happens
 
@@ -45,6 +49,35 @@ same after a later power cut (-63 dBm on the far AP, against -54 on the near one
 cam-b's kernel logged 664 SDIO "halting operation" events over its life; the other boards logged
 none. It lost Wi-Fi once, in September. We put that down as a one-off; it logged none across the two
 reboots of the September kernel and firmware upgrade.
+
+### 4. A firmware update the board cannot join with (Pi Zero W)
+
+In November 2026 a Raspberry Pi Zero W (the first model) on Raspberry Pi OS 13 stopped joining Wi-Fi.
+The board itself kept running; only the Wi-Fi was gone. At every boot it tried to join nine times,
+and eight of the tries failed with `CTRL-EVENT-ASSOC-REJECT ... status_code=16` in the journal. It
+never got further.
+
+The cause was an update of the `firmware-brcm80211` package to `1:20260519-1~bpo13+1+rpt3`, which an
+unattended package update had installed the day before. Its changelog says "Add WPA3 support for 3B, Zero W,
+Zero 2 W, Pi 400". For the Zero W it changes one link in `/usr/lib/firmware/brcm/`:
+
+| Package | `brcmfmac43430-sdio.raspberrypi,model-zero-w.bin` points at | Firmware |
+|---|---|---|
+| `...rpt2` | `../cypress/cyfmac43430-sdio.bin` | 7.45.98 (2021) |
+| `...rpt3` | `brcmfmac43436s-sdio.bin` | 7.45.96.s1 (2023) |
+
+The board's `.txt` and `.clm_blob` links are the same in both packages. A board loads its firmware
+only when it boots, so nothing happened when the update was installed. The board went off the network at
+its next boot, about a day later. With the link put back it joined at the first try.
+
+What we know beyond that:
+
+- A Pi Zero 2 W (cam-d) runs the same 7.45.96.s1 firmware from the same package and joins without
+  trouble.
+- For a Pi 4 the package does not change a link, it replaces the firmware file itself (7.45.265 to
+  7.45.286). None of our Pi 4s has rebooted since, so they still run the old one and we cannot say
+  yet how the new one does here.
+- We did not find out why the Zero W cannot join with the new firmware. This was seen on one board.
 
 ## Check
 
@@ -79,6 +112,31 @@ sudo /usr/sbin/iw dev wlan0 get power_save
   whether a Pi was up. A camera that is "offline" in the hub but answers SSH is usually slow, not down.
 - If a Pi never joins at all, check that a profile exists (the `con show` line above) before you
   blame range or the password.
+
+**Did a firmware update change what the board loads?** You need a shell on the Pi for this (screen
+and keyboard, or a serial cable). Without one, go by the symptom and let the tool of fix 5 decide: it
+checks the board and the link itself, and writes what it found into its log on the boot drive.
+
+```sh
+# the firmware the board loaded at this boot
+sudo journalctl -k -b | grep 'brcmf_c_preinit_dcmds: Firmware'
+# the firmware it will load at the next boot: this board's links, and the version inside each file
+c=$(tr '\0' '\n' < /proc/device-tree/compatible | head -1)
+for l in /usr/lib/firmware/brcm/brcmfmac*-sdio."$c".bin; do
+  echo "${l##*/} -> $(readlink "$l"): $(tail -c 500 "$(readlink -f "$l")" | tr -c '[:print:]' ' ' | grep -o 'Version: [0-9.a-z]*')"
+done
+# failed tries to join at this boot, and when the firmware package last changed
+sudo journalctl -b | grep -c 'ASSOC-REJECT'
+zgrep -a -h ' upgrade ' /var/log/dpkg.log* | grep -a firmware-brcm80211 | sort | tail -3
+```
+
+A version on disk that differs from the loaded one means the next boot brings new firmware. On one of
+our Pi 4s the first line showed 7.45.265 and the second 7.45.286, eleven days after the update.
+
+A healthy Pi 4 here showed one failed try in nineteen days of uptime. Cause 4 is eight at every boot
+and no join.
+The `-a` matters on a board that has lost power while running: its logs can contain bytes that make
+`grep` hide the lines it found, and without `-a` the update you are looking for does not show.
 
 ## Fix
 
@@ -144,6 +202,32 @@ sudo setsid sh -c 'nmcli con down "<profile>"; nmcli con up "<profile>"' >/dev/n
 
 cam-d moved straight to the near AP at -35 dBm, and hub fetches dropped to 0.1 s.
 
+### 5. Pi Zero W: put the firmware link back
+
+For cause 4 only. [`tools/zero-w-wifi-firmware`](../../tools/zero-w-wifi-firmware) does it and checks
+first that the link really is the changed one. By hand, as root:
+
+```sh
+L='/usr/lib/firmware/brcm/brcmfmac43430-sdio.raspberrypi,model-zero-w.bin'
+readlink "$L"        # brcmfmac43436s-sdio.bin: the changed link. Anything else: stop here.
+dpkg-divert --local --rename --divert "$L.pkg" --add "$L"
+ln -s ../cypress/cyfmac43430-sdio.bin "$L"
+reboot
+```
+
+The diversion tells the package system that this link is yours, so later updates of the firmware
+package leave it alone. It keeps the link only: the old firmware file still comes from the package,
+so if a later package changes or removes that file, check again with the commands under Check. No
+newer firmware package has come since, so a real upgrade has not yet put the diversion to the test;
+in a test with made-up packages the link stayed.
+
+A board with this problem is off the network, so you usually cannot type any of this.
+[Fix a Pi that is off the network from its SD card](../howto/fix-a-pi-from-its-sd-card.md) shows how
+to run the tool once at the next boot instead. That is how this board was fixed.
+
+The board then stays on firmware from 2021. The tool page has the undo for the day a newer package
+works for it.
+
 ## Verify
 
 - `sudo /usr/sbin/iw dev wlan0 get power_save` says `Power save: off`, also after a reboot.
@@ -166,4 +250,5 @@ cam-d moved straight to the near AP at -35 dBm, and hub fetches dropped to 0.1 s
 - Once, after a power cycle, cam-a was up for 76 minutes before it accepted any inbound connection.
   The cause is unknown. To spot this, compare `uptime -s` with the first `Connection from` line in
   `sudo journalctl -t sshd-session -b` (on Trixie, OpenSSH logs as `sshd-session`, not `sshd`).
+- Cause 4 was seen once, on one board. If your Zero W joins fine with the new package, leave it alone.
 - All numbers come from one home network with two APs and a handful of Pis.

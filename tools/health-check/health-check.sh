@@ -9,9 +9,16 @@ SINCE="${1:-$(date -d '-24 hours' '+%F %T')}"
 PY=python3
 if [ -x /opt/motioneye/bin/python ]; then PY=/opt/motioneye/bin/python; fi
 J() { journalctl --since "$SINCE" --no-pager -q -o cat "$@"; }
+# the web page gets a second, longer try, so that a slow or busy board is not reported as down
+web() {
+    local c
+    c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8765/)
+    if [ "$c" != 200 ] && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://127.0.0.1:8765/)" = 200 ]; then c=200-slow; fi
+    echo "$c"
+}
 
 echo "##### $(hostname) $(date '+%F %T') $(uptime -p) load=$(cut -d' ' -f1-3 /proc/loadavg) $(vcgencmd measure_temp 2>/dev/null) throttled=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
-echo "motionEye $($PY -c 'import motioneye; print(motioneye.VERSION)' 2>&1 | tail -1) web=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8765/) active=$(systemctl is-active motioneye) since=$(systemctl show motioneye -p ActiveEnterTimestamp --value | cut -c5-20) motion_procs=$(pgrep -c -x motion) disk=$(df -h / | awk 'NR==2{print $5}') mem_avail=$(free -m | awk '/Mem:/{print $7}')MB"
+echo "motionEye $($PY -c 'import motioneye; print(motioneye.VERSION)' 2>&1 | tail -1) web=$(web) active=$(systemctl is-active motioneye) since=$(systemctl show motioneye -p ActiveEnterTimestamp --value | cut -c5-20) motion_procs=$(pgrep -c -x motion) disk=$(df -h / | awk 'NR==2{print $5}') mem_avail=$(free -m | awk '/Mem:/{print $7}')MB"
 echo "csp header: $(curl -s -D - -o /dev/null --max-time 5 http://127.0.0.1:8765/ | tr -d '\r' | grep -ic '^content-security-policy')"
 echo "boots since $SINCE: $(journalctl --list-boots --no-pager 2>/dev/null | awk -v s="$SINCE" 'NR>1 && $4" "$5 >= s' | wc -l) | motion starts: $(J -u motioneye | grep -c 'motion_init: Error capturing first image')"
 echo "motionEye errors/warnings (digits folded):"
