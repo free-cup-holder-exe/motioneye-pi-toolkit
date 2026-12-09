@@ -20,10 +20,10 @@ motionEye checks a camera's URL before it adds the camera. That check has bugs, 
 | traceback after a working camera | the camera was found from its headers, but the check keeps reading the endless stream until its 10 s timeout, and that timeout is not handled. Harmless. Raising `remote_request_timeout` only makes it read longer. | [#3443](https://github.com/motioneye-project/motioneye/pull/3443) |
 | RTSP takes 2 minutes | the 10 s timeout crashes, so the dialog waits until the operating system gives up the connection | [#3444](https://github.com/motioneye-project/motioneye/pull/3444) |
 | any RTSP password accepted | for cameras with a Basic login the password is never sent, so it is never checked. motion then fails to log in. Digest logins are not checked at all. | [#3445](https://github.com/motioneye-project/motioneye/pull/3445) (Basic only, and only for cameras that ask for the login on the first request) |
-| `https://` URL without a port: `wrong version number`, or a connection error | the check asks port 80, not 443, when the URL has no port (0.44.0, 0.45.0b1 and dev). Only the check does this; a camera that is already added is not affected. | [#3590](https://github.com/motioneye-project/motioneye/pull/3590), open. Until then, type the port: `https://CAMERA:443/PATH` |
-| `self-signed certificate` | the check verifies the camera's certificate. Up to 0.44 the `validate_certs false` option turned that off; in 0.45 the option is gone ([#3476](https://github.com/motioneye-project/motioneye/pull/3476)) | [#3590](https://github.com/motioneye-project/motioneye/pull/3590), open: a "Verify certificate" switch in the dialog. Until then, see [Fix](#fix) |
+| `https://` URL without a port: `wrong version number`, or a connection error | the check asks port 80, not 443, when the URL has no port (0.44.0 and 0.45.0b1). Only the check does this; a camera that is already added is not affected. | [#3590](https://github.com/motioneye-project/motioneye/pull/3590). Until you have it, type the port: `https://CAMERA:443/PATH` |
+| `self-signed certificate` | the check verifies the camera's certificate. Up to 0.44 the `validate_certs false` option turned that off; in 0.45 the option is gone ([#3476](https://github.com/motioneye-project/motioneye/pull/3476)) | [#3590](https://github.com/motioneye-project/motioneye/pull/3590): a "Verify certificate" switch in the dialog. Until you have it, see [Fix](#fix) |
 
-#3443, #3444 and #3445 are merged into motionEye's `dev` branch for 0.45.0; #3590 is open (see [upstream fixes](../upstream-fixes.md)). For the first four rows, the camera itself is usually unreachable, not HTTP, or the password is wrong. For the two `https://` rows the camera is fine: the check asks the wrong port, or does not accept the certificate. The checks below find out which.
+All four are merged into motionEye's `dev` branch for 0.45.0 (see [upstream fixes](../upstream-fixes.md)). #3443 to #3445 are also in the 0.45.0b1 pre-release; #3590 is not. For the first four rows, the camera itself is usually unreachable, not HTTP, or the password is wrong. For the two `https://` rows the camera is fine: the check asks the wrong port, or does not accept the certificate. The checks below find out which.
 
 On motionEye 0.43, a password with special characters such as `#` also broke motion's connection to the camera. 0.44.0 fixed that ([#3296](https://github.com/motioneye-project/motioneye/pull/3296)). For a camera added under 0.43, enter its password again after upgrading, so 0.44 stores it in the fixed form.
 
@@ -89,7 +89,7 @@ Fix what the check shows: switch the camera on, correct the address, port, path 
 **An `https://` camera with a self-signed certificate.** In every case, type the port in the URL (`https://CAMERA:443/PATH`) until #3590 is in your version.
 
 - **motionEye 0.44.0 and older:** add the line `validate_certs false` to `/etc/motioneye/motioneye.conf` and restart motionEye. This turns the check off for every HTTPS connection motionEye makes.
-- **motionEye 0.45 before #3590** (the 0.45.0b1 pre-release and the dev branch): that option is gone, so the system motionEye runs on has to trust the camera's certificate, and the camera has to be added by the name or address the certificate is issued for. On Raspberry Pi OS or Debian, as root:
+- **motionEye 0.45 before #3590** (the 0.45.0b1 pre-release, and dev builds from before 9 December 2026): that option is gone, so the system motionEye runs on has to trust the camera's certificate, and the camera has to be added by the name or address the certificate is issued for. On Raspberry Pi OS or Debian, as root:
 
   ```sh
   # 1. if the certificate is issued for a name (see Check), make that name known
@@ -106,7 +106,7 @@ Fix what the check shows: switch the camera on, correct the address, port, path 
   Two things to know. The whole system then trusts that certificate, not only motionEye. And if the top of `/etc/hosts` says the file is managed by cloud-init, as on a fresh Raspberry Pi OS 13 install, a line added there is gone after the next boot: put it into the file that note names (`/etc/cloud/templates/hosts.debian.tmpl`) as well. We have not tried that part.
 
   To undo: remove the line from `/etc/hosts` (and from that template, if you put it there), delete `/usr/local/share/ca-certificates/camera.crt`, and run `update-ca-certificates --fresh`.
-- **With #3590:** turn off "Verify certificate" in the Add Camera dialog. The switch shows once the URL starts with `https://`. It applies to the test in the dialog only and is not saved.
+- **With #3590** (dev builds from 9 December 2026 on, and 0.45.0 once it is out): turn off "Verify certificate" in the Add Camera dialog. The switch shows once the URL starts with `https://`. It applies to the test in the dialog only and is not saved.
 
 ## Verify
 
